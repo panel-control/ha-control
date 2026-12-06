@@ -5,3 +5,4 @@ dist/
 .dev-ha/
 devices/kindle-ey21/panel-control/display.on
 devices/kindle-ey21/booklet/kdk/
+devices/kindle-ey21/booklet/keys/
