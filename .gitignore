@@ -4,3 +4,4 @@ __pycache__/
 dist/
 .dev-ha/
 devices/kindle-ey21/panel-control/display.on
+devices/kindle-ey21/booklet/kdk/
