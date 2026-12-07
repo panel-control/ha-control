@@ -1,4 +1,8 @@
-# Control contract v1
+# panel-control contract
+
+The shared, device-agnostic agreements of the panel-control ecosystem. No runtime code: servers ([ha-control](https://github.com/panel-control/ha-control)) and clients ([client-kindle](https://github.com/panel-control/client-kindle), later others) vendor a tagged release (`contract.version`, `sh sync-contract.sh`) and run the golden fixtures against their own implementation. Tests here: `uv venv .venv && uv pip install --python .venv/bin/python pytest jsonschema && .venv/bin/python -m pytest -q`. Releases are git tags (`vMAJOR.MINOR.PATCH`); a breaking change bumps the wire `contract` integer. Vision: [homeassistant-panel/docs/vision.md](https://github.com/panel-control/homeassistant-panel/blob/main/docs/vision.md).
+
+## Control contract v1
 
 Normative spec for the device-control wire protocol between a host and a device agent. Machine-readable parts: `catalog.json` (capabilities), `schema/<message>.schema.json`, `fixtures/valid|invalid/` (golden examples), `fixtures/passphrase-normalization.json`. Device config file format: `config-file.md` (fixtures `config-fixtures/`). Version history: `CHANGELOG.md`.
 
