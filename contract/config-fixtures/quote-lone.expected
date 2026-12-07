@@ -1,0 +1,4 @@
+url=http://ha.local:8123/api/panel_control/k
+token="
+device_name=
+send_serial=0

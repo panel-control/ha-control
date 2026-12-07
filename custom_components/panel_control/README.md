@@ -1,6 +1,6 @@
 # Panel Control
 
-Home Assistant integration that exposes the hardware of a wall-panel device (brightness, battery, and so on) as entities. It is device-agnostic: it only speaks the [control contract](../../contract/README.md), never a specific device. The device pushes to Home Assistant over plain HTTP, so there is no add-on and no MQTT. The first supported device is the Kindle Paperwhite 1 (EY21); the Kindle side is documented separately.
+Home Assistant integration that exposes the hardware of a wall-panel device (brightness, battery, and so on) as entities. It is device-agnostic: it only speaks the [control contract](https://github.com/panel-control/contract/blob/main/README.md), never a specific device. The device pushes to Home Assistant over plain HTTP, so there is no add-on and no MQTT. The first supported device is the Kindle Paperwhite 1 (EY21); the Kindle side is documented separately.
 
 ## Capabilities
 
@@ -39,7 +39,7 @@ No lock capability exists in v1. The reasons are device-agnostic and live in the
 
 ## Install
 
-1. Copy `custom_components/panel_control` into your Home Assistant `custom_components` folder. The repo layout is HACS-style: `hacs.json` lives in `control/`.
+1. Copy `custom_components/panel_control` into your Home Assistant `custom_components` folder. Or add this repository to HACS as a custom repository (type Integration).
 2. Restart Home Assistant.
 3. Settings, Devices & services, Add Integration, "Panel Control".
 
@@ -79,4 +79,4 @@ The Kindle cannot resolve `.local` or bare hostnames, only IP addresses, so the 
 
 ## More
 
-Wire protocol, endpoints and error codes: [control contract](../../contract/README.md).
+Wire protocol, endpoints and error codes: [control contract](https://github.com/panel-control/contract/blob/main/README.md).

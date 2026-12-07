@@ -1,0 +1,4 @@
+url=http://ha.local:8123/api/panel_control/k
+token=t
+device_name=Küche – 日本
+send_serial=0

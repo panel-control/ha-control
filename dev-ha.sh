@@ -1,9 +1,9 @@
 #!/bin/sh
 # Interim dev Home Assistant for the Control integration. It runs the SAME build output that a real
-# HA gets (control/dist/custom_components/panel_control, see build.sh); nothing is installed from source.
-#   sh control/dev-ha.sh start|restart|stop|status|reset|logs
-#   .venv/bin/python control/dev_ha.py pair [NAME] | states
-# Config lives in control/.dev-ha/ (git-ignored). Login: admin / admin (DEV_HA_PASS overrides).
+# HA gets (dist/custom_components/panel_control, see build.sh); nothing is installed from source.
+#   sh dev-ha.sh start|restart|stop|status|reset|logs
+#   .venv/bin/python dev_ha.py pair [NAME] | states
+# Config lives in .dev-ha/ (git-ignored). Login: admin / admin (DEV_HA_PASS overrides).
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 D="$here/.dev-ha"; PORT=${DEV_HA_PORT:-8123}; HASS="$here/.venv/bin/hass"

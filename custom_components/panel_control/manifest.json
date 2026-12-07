@@ -13,6 +13,6 @@
   "codeowners": [
     "@h45h74x"
   ],
-  "documentation": "https://github.com/h45h74x/homeassistant-panel/tree/main/control/custom_components/panel_control",
-  "issue_tracker": "https://github.com/h45h74x/homeassistant-panel/issues"
+  "documentation": "https://github.com/panel-control/ha-control",
+  "issue_tracker": "https://github.com/panel-control/ha-control/issues"
 }

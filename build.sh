@@ -1,7 +1,7 @@
 #!/bin/sh
 # Builds the one output that is installed everywhere (dev HA, a real HA by copy, or a release asset):
-#   control/dist/custom_components/panel_control/   copy this folder into <HA config>/custom_components/
-#   control/dist/panel_control.zip                  same files at the zip root (HACS zip_release layout)
+#   dist/custom_components/panel_control/   copy this folder into <HA config>/custom_components/
+#   dist/panel_control.zip                  same files at the zip root (HACS zip_release layout)
 # Deterministic (sorted, fixed mtimes in the zip) so two builds of the same tree are byte-identical.
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)

@@ -1,4 +1,4 @@
-"""Talks to the interim dev Home Assistant (control/dev-ha.sh): pair a device, list entities.
+"""Talks to the interim dev Home Assistant (dev-ha.sh): pair a device, list entities.
 
   dev_ha.py pair [NAME]   add the integration, print the Kindle config lines (url=..., token=...)
   dev_ha.py states        list panel_control entity states (value masked for sensitive ids)
@@ -33,7 +33,7 @@ def call(path, data=None, token=None, form=False):
     except urllib.error.HTTPError as err:
         sys.exit("HA answered %s for %s: %s" % (err.code, path, err.read()[:300].decode(errors="replace")))
     except urllib.error.URLError as err:
-        sys.exit("dev HA not reachable at %s (%s). Run: sh control/dev-ha.sh start" % (BASE, err.reason))
+        sys.exit("dev HA not reachable at %s (%s). Run: sh dev-ha.sh start" % (BASE, err.reason))
 
 
 def login():
