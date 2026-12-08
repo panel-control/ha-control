@@ -1,0 +1,58 @@
+name: ci
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: ha-control
+      - uses: actions/checkout@v4
+        with:
+          repository: panel-control/client-reference
+          ref: main
+          path: client-reference
+      - uses: actions/checkout@v4
+        with:
+          repository: panel-control/server-reference
+          ref: main
+          path: server-reference
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+      - run: pip install pytest-homeassistant-custom-component jsonschema -e client-reference -e server-reference
+      - name: vendored copies match their tags
+        working-directory: ha-control
+        env:
+          CORE_SRC: https://github.com/panel-control/server-reference.git
+        run: |
+          sh sync-contract.sh --check
+          sh sync-core.sh --check
+      - run: python -m pytest -q
+        working-directory: ha-control
+      - run: sh build.sh
+        working-directory: ha-control
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panel_control
+          path: ha-control/dist/panel_control.zip
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: panel_control
+      - run: gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" || gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --generate-notes
+      - run: gh release upload "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --clobber panel_control.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
