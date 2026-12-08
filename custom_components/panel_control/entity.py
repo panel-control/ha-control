@@ -26,16 +26,19 @@ def label(cap_id: str) -> str:
     return s[0].upper() + s[1:]
 
 
-def device_info(entry: ConfigEntry, rt: DeviceRuntime) -> DeviceInfo:
+def device_kwargs(entry: ConfigEntry, rt: DeviceRuntime) -> dict:
+    """Plain kwargs: DeviceInfo is a dict-like TypedDict on older HA, a dataclass on newer."""
     d = rt.device
-    info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)},
-                      name=d.get("name") or d.get("model") or entry.title)
-    for k in ("manufacturer", "model", "sw_version", "hw_version"):
-        if k in d:
-            info[k] = d[k]
+    kw: dict = {"identifiers": {(DOMAIN, entry.entry_id)},
+                "name": d.get("name") or d.get("model") or entry.title}
+    kw.update({k: d[k] for k in ("manufacturer", "model", "sw_version", "hw_version") if k in d})
     if "mac" in d:
-        info["connections"] = {(CONNECTION_NETWORK_MAC, d["mac"])}
-    return info
+        kw["connections"] = {(CONNECTION_NETWORK_MAC, d["mac"])}
+    return kw
+
+
+def device_info(entry: ConfigEntry, rt: DeviceRuntime) -> DeviceInfo:
+    return DeviceInfo(**device_kwargs(entry, rt))
 
 
 class PanelEntity(Entity):

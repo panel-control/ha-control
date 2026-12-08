@@ -16,7 +16,7 @@ from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN, hello_signal
 from .enablement import compute_enabled, default_enabled
-from .entity import device_info
+from .entity import device_kwargs
 from .lockout import Lockout
 from .runtime import CATALOG, DeviceRuntime
 from .views import _num, CommandsView, ConfigView, HEARTBEAT_S, HelloView, StateView
@@ -86,7 +86,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     def sync_device() -> None:
         dr.async_get(hass).async_get_or_create(config_entry_id=entry.entry_id,
-                                               **device_info(entry, rt))
+                                               **device_kwargs(entry, rt))
 
     async def on_hello() -> None:
         sync_device()
