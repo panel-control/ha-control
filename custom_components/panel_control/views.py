@@ -6,6 +6,7 @@ then hello_required / unsupported_contract, then body validation.
 from __future__ import annotations
 
 import json
+import logging
 import math
 import re
 
@@ -17,6 +18,8 @@ from . import passphrase as pp
 from .const import DOMAIN, hello_signal
 from .enablement import compute_enabled
 from .runtime import CATALOG
+
+_LOGGER = logging.getLogger(__name__)
 
 MAX_WAIT_S = 55
 MAX_STR = 200
@@ -121,6 +124,7 @@ class _Base(HomeAssistantView):
         data = hass.data.get(DOMAIN, {})
         lockout, ip = data.get("lockout"), request.remote
         if lockout and lockout.is_locked(ip):
+            _LOGGER.debug("Request from %s rejected: locked out", ip)
             return _err(429, "locked_out")
         h = request.headers.get("Authorization", "")
         scheme, _, token = h.partition(" ")
@@ -128,22 +132,30 @@ class _Base(HomeAssistantView):
                       if scheme.lower() == "bearer" and token.strip() and pp.matches(stored, token)), None)
         if found is None:
             lockout.record_failure(ip)
+            _LOGGER.warning("Unauthorized request from %s: token matches no entry", ip)
+            if lockout.is_locked(ip):
+                _LOGGER.warning("Too many failed auth attempts from %s: locked out", ip)
             return _err(401, "unauthorized")
         lockout.record_success(ip)
         eid, rt = found
         device_id = request.headers.get("X-Panel-Device", "")
         if not _UUID.fullmatch(device_id):
+            _LOGGER.warning("Bad X-Panel-Device header from %s", ip)
             return _err(400, "bad_device_id")
         entries = hass.config_entries
         entry = entries.async_get_entry(eid)
         bound = entry.data.get("device_id")
         if bound is None:
             if any(e.data.get("device_id") == device_id for e in entries.async_entries(DOMAIN)):
+                _LOGGER.warning("Entry %s: device %s is already bound to another entry", eid, device_id)
                 return _err(409, "device_mismatch")
             entries.async_update_entry(entry, data={**entry.data, "device_id": device_id},
                                        unique_id=device_id)
+            _LOGGER.info("Entry %s: bound to device %s", eid, device_id)
         elif bound != device_id:
+            _LOGGER.warning("Entry %s: device_mismatch, bound to %s but request has %s", eid, bound, device_id)
             return _err(409, "device_mismatch")
+        _LOGGER.debug("Authenticated request: entry %s device %s", eid, device_id)
         rt.touch()
         return eid, rt
 
@@ -153,6 +165,7 @@ class _Base(HomeAssistantView):
         if isinstance(a, web.Response):
             return a
         if a[1].needs_hello:
+            _LOGGER.debug("hello_required for entry %s", a[0])
             return _err(409, "hello_required")
         return a
 
@@ -176,10 +189,18 @@ class HelloView(_Base):
         body = await self._json(request)
         if isinstance(body, dict) and "contract" in body and not (
                 type(body["contract"]) is int and body["contract"] == 2):
+            _LOGGER.warning("Entry %s: unsupported contract %r", eid, str(body["contract"])[:20])
             return _err(400, "unsupported_contract")
         if (bad := _validate_hello(body)) is not None:
+            _LOGGER.warning("Entry %s: invalid hello payload: %s", eid, bad)
             return _err(400, "invalid_payload", bad)
+        old = set(rt.declared)
         rt.apply_hello(body)
+        if set(rt.declared) != old:
+            _LOGGER.info("Entry %s: hello from %s, agent %s, contract 2, capabilities %s", eid,
+                         rt.device.get("model"), body["agent_version"], sorted(rt.declared))
+        else:
+            _LOGGER.debug("Entry %s: hello, capabilities unchanged", eid)
         rt.set_enabled(compute_enabled(request.app["hass"], eid, rt))
         async_dispatcher_send(request.app["hass"], hello_signal(eid))
         return _dump({"contract": 2, "heartbeat_s": HEARTBEAT_S, "poll_wait_s": POLL_WAIT_S,
@@ -197,7 +218,9 @@ class StateView(_Base):
         eid, rt = a
         body = await self._json(request)
         if (bad := _validate_state(body)) is not None:
+            _LOGGER.warning("Entry %s: invalid state payload: %s", eid, bad)
             return _err(400, "invalid_payload", bad)
+        _LOGGER.debug("Entry %s: state with %d values, %d acks", eid, len(body["values"]), len(body["acks"]))
         values = rt.apply_state(body, rt.enabled)
         async_dispatcher_send(request.app["hass"], signal(eid), values)
         return _dump({"config_rev": rt.config(rt.enabled)["config_rev"]})
@@ -211,7 +234,7 @@ class CommandsView(_Base):
         a = self._gate(request)
         if isinstance(a, web.Response):
             return a
-        _, rt = a
+        eid, rt = a
         try:
             wait = float(request.query.get("wait", 0))
         except ValueError:
@@ -219,6 +242,7 @@ class CommandsView(_Base):
         wait = min(wait, MAX_WAIT_S) if wait > 0 else 0  # inf clamps, nan/negative are 0
         cmds = await rt.wait_commands(wait)
         rt.touch()
+        _LOGGER.debug("Entry %s: long-poll (wait %.0fs) returned %d commands", eid, wait, len(cmds))
         return _dump({"config_rev": rt.config(rt.enabled)["config_rev"], "commands": [
             {"id": c["id"], "capability": c["capability"], "value": c["value"],
              "issued_at": c["issued_at"]} for c in cmds]})
@@ -233,5 +257,6 @@ class ConfigView(_Base):
         if isinstance(a, web.Response):
             return a
         c = a[1].config(a[1].enabled)
+        _LOGGER.debug("Entry %s: config served, rev %s", a[0], c["config_rev"])
         return _dump({"config_rev": c["config_rev"], "enabled": c["enabled"],
                       "interval_s": c["interval_s"]})

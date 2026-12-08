@@ -69,7 +69,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     try:
         saved = await store.async_load()
     except Exception:  # noqa: BLE001 - e.g. unknown stored version: start empty, hello refills it
-        _LOGGER.warning("panel_control %s: stored data unreadable, starting empty", key)
+        _LOGGER.warning("Entry %s: stored data unreadable, starting empty", key)
         saved = None
     if not isinstance(saved, dict):
         saved = {}
@@ -122,6 +122,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     # entities re-check availability, so they go unavailable after 3 missed heartbeats
     entry.async_on_unload(async_track_time_interval(
         hass, tick, timedelta(seconds=HEARTBEAT_S)))
+    _LOGGER.info("Set up entry %s (device %s)", entry.entry_id, entry.data.get("device_id", "not bound yet"))
     return True
 
 
@@ -137,6 +138,7 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         found = hass.data[DOMAIN]["entries"].pop(entry.entry_id, None)
         if found:
             found[0].close()
+        _LOGGER.info("Unloaded entry %s", entry.entry_id)
     return ok
 
 
@@ -161,4 +163,5 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         await _store(hass, old).async_remove()
         hass.config_entries.async_update_entry(
             entry, data={"passphrase": entry.data["passphrase"]}, unique_id=None, version=2)
+        _LOGGER.info("Migrated entry %s from version 1 to 2", entry.entry_id)
     return True

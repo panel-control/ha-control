@@ -1,5 +1,6 @@
 """Config flow: generate a passphrase and show it with the URL to copy into the Kindle config."""
 import ipaddress
+import logging
 from urllib.parse import urlparse
 
 import voluptuous as vol
@@ -10,6 +11,8 @@ from homeassistant.core import HomeAssistant
 
 from . import passphrase
 from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
 
 DEFAULT_PORT = 8123
 NO_IP_NOTE = ("The address of this Home Assistant machine could not be determined. "
@@ -49,6 +52,7 @@ class PanelControlConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input=None):
         if user_input is not None:
             # unbound: the first device to present this passphrase binds itself
+            _LOGGER.info("Panel Control entry created (unbound until a device connects)")
             return self.async_create_entry(title="Panel Control", data={"passphrase": self._passphrase})
         base, note = await _base_url(self.hass)
         return self.async_show_form(step_id="user", description_placeholders={
@@ -65,6 +69,7 @@ class PanelControlOptionsFlow(OptionsFlow):
             self._new = passphrase.generate()
             self.hass.config_entries.async_update_entry(
                 self.config_entry, data={"passphrase": self._new}, unique_id=None)  # also unbinds
+            _LOGGER.info("Entry %s: passphrase regenerated, device unbound", self.config_entry.entry_id)
             return await self.async_step_done()
         return self.async_show_form(step_id="init")
 

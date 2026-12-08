@@ -305,3 +305,19 @@ async def test_float_boundary_ints(setup, n, status):
     await dev.hello()
     assert (await dev.state({"brightness": n}))[0] == status
     assert (await dev.state({"brightness": 5}))[0] == 200
+
+
+async def test_bad_token_logs_warning_without_secret(setup, caplog):
+    client, _, _ = setup
+    caplog.set_level("DEBUG", logger="custom_components.panel_control")
+    assert (await FakeDevice(client, "secret-bad-token").hello())[0] == 401
+    assert "Unauthorized request" in caplog.text
+    assert "secret-bad-token" not in caplog.text and PASS not in caplog.text
+
+
+async def test_first_contact_logs_bind_info(setup, caplog):
+    _, dev, _ = setup
+    caplog.set_level("INFO", logger="custom_components.panel_control")
+    assert (await dev.hello())[0] == 200
+    assert any(r.levelname == "INFO" and "bound to device" in r.getMessage() for r in caplog.records)
+    assert PASS not in caplog.text
