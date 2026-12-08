@@ -14,7 +14,7 @@ Release: bump `version` in `custom_components/panel_control/manifest.json`, comm
 
 ## Develop
 
-- Tests: `uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python pytest-homeassistant-custom-component jsonschema`, then `.venv/bin/python -m pytest -q`.
+- Tests: `uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python pytest-homeassistant-custom-component jsonschema -e ../client-reference`, then `.venv/bin/python -m pytest -q`. The simulated device in the tests is `SimClient` from [client-reference](https://github.com/panel-control/client-reference) (`git@github.com:panel-control/client-reference.git`); until it is installable from git, check it out next to this repo as `../client-reference`.
 - `sh build.sh` -> `dist/custom_components/panel_control/` and `dist/panel_control.zip` (deterministic, git-ignored).
 - Interim dev Home Assistant (uses the venv, config in git-ignored `.dev-ha/`, installs the build output): `sh dev-ha.sh start|restart|stop|status|reset|logs`; `.venv/bin/python dev_ha.py pair` adds the integration and prints the client's `url=`/`token=` lines, `... states` lists entities, `... call light.turn_on '{"entity_id":"light.kindle_frontlight","brightness":128}'` calls a service, `... enable|disable cpu_load ...` toggles entities. Login `admin` / `admin` (`DEV_HA_PASS` overrides). It listens on the LAN so a device can reach it: stop it when unused. First start installs HA's requirements into the venv (`dev_ha_deps.py`); two voice packages without a Python 3.14 wheel are stubbed in `dev-stubs/` (dev only). `dev-ha.sh start` ends with `web UI backend ok`.
 

@@ -14,7 +14,7 @@ from homeassistant.setup import async_setup_component
 from custom_components.panel_control.core import passphrase
 from custom_components.panel_control.const import DOMAIN
 
-from fake_device import DEV, FakeDevice
+from conftest import DEV, device
 
 
 @pytest.fixture(autouse=True)
@@ -98,12 +98,12 @@ async def test_regeneration_unbinds(hass, hass_client_no_auth):
     entry = (await _create(hass))["result"]
     client = await hass_client_no_auth()
     old = entry.data["passphrase"]
-    assert (await FakeDevice(client, old).hello())[0] == 200
+    assert (await device(client, old).hello())[0] == 200
     assert entry.data["device_id"] == DEV and entry.unique_id == DEV
     new = await _regenerate(hass, entry)
     assert "device_id" not in entry.data and entry.unique_id is None
     other = "11111111-2222-4333-8444-555555555555"
-    assert (await FakeDevice(client, new, other).hello())[0] == 200
+    assert (await device(client, new, other).hello())[0] == 200
     assert entry.data["device_id"] == other
 
 
@@ -111,10 +111,10 @@ async def test_old_passphrase_401_new_works(hass, hass_client_no_auth):
     entry = (await _create(hass))["result"]
     old = entry.data["passphrase"]
     client = await hass_client_no_auth()
-    assert (await FakeDevice(client, old).hello())[0] == 200
+    assert (await device(client, old).hello())[0] == 200
     new = await _regenerate(hass, entry)
-    assert (await FakeDevice(client, old).hello())[0] == 401
-    assert (await FakeDevice(client, new).hello())[0] == 200
+    assert (await device(client, old).hello())[0] == 401
+    assert (await device(client, new).hello())[0] == 200
 
 
 @pytest.mark.parametrize("result", [None, "127.0.0.1", "::1", RuntimeError("boom")])
@@ -144,5 +144,5 @@ async def test_migrate_v1_to_unbound_v2(hass, hass_client_no_auth):
     assert reg.async_get(ent.entity_id).unique_id == f"{entry.entry_id}_battery_level"
     assert dr.async_get(hass).async_get_device_by_identifier((DOMAIN, entry.entry_id), entry.entry_id).id == dev.id
     client = await hass_client_no_auth()
-    assert (await FakeDevice(client, "maple-orbit-tiger-quilt").hello())[0] == 200  # rebinds, same token
+    assert (await device(client, "maple-orbit-tiger-quilt").hello())[0] == 200  # rebinds, same token
     assert entry.data["device_id"] == DEV
