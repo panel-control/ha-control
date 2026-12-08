@@ -28,7 +28,8 @@ def label(cap_id: str) -> str:
 
 def device_info(entry: ConfigEntry, rt: DeviceRuntime) -> DeviceInfo:
     d = rt.device
-    info = DeviceInfo(identifiers={(DOMAIN, rt.device_id)}, name=entry.title)
+    info = DeviceInfo(identifiers={(DOMAIN, entry.entry_id)},
+                      name=d.get("name") or d.get("model") or entry.title)
     for k in ("manufacturer", "model", "sw_version", "hw_version"):
         if k in d:
             info[k] = d[k]
@@ -45,7 +46,7 @@ class PanelEntity(Entity):
         self._entry, self._rt, self._cap = entry, rt, cap
         self._value = None
         c = CATALOG[cap]
-        self._attr_unique_id = f"{rt.device_id}_{cap}"
+        self._attr_unique_id = f"{entry.entry_id}_{cap}"
         self._attr_name = NAME_OVERRIDE.get(cap) or label(cap)
         self._attr_entity_registry_enabled_default = default_enabled(cap)
         if c["category"] == "diagnostic":
@@ -60,8 +61,8 @@ class PanelEntity(Entity):
         return self._rt.available() and self._cap in self._rt.declared
 
     async def async_added_to_hass(self) -> None:
-        for sig, cb in ((state_signal(self._rt.device_id), self._on_state),
-                        (hello_signal(self._rt.device_id), self._on_hello)):
+        for sig, cb in ((state_signal(self._rt.entry_id), self._on_state),
+                        (hello_signal(self._rt.entry_id), self._on_hello)):
             self.async_on_remove(async_dispatcher_connect(self.hass, sig, cb))
 
     @callback
@@ -97,4 +98,4 @@ def setup_kind(hass: HomeAssistant, entry: ConfigEntry, add, kind: str, factory)
             add([factory(entry, rt, c) for c in new])
 
     _add()
-    entry.async_on_unload(async_dispatcher_connect(hass, hello_signal(rt.device_id), _add))
+    entry.async_on_unload(async_dispatcher_connect(hass, hello_signal(rt.entry_id), _add))

@@ -2,22 +2,9 @@
   "config": {
     "step": {
       "user": {
-        "title": "Add a panel device",
-        "description": "Name the device, for example Kitchen Kindle.",
-        "data": {
-          "name": "Name"
-        }
-      },
-      "pairing": {
-        "title": "Pair the device",
-        "description": "Enter these values in the Kindle's Panel Control settings.\n\nBase URL: `{base}`\n\nPath: `{path}`\n\nPassphrase: `{passphrase}`\n\nIn the `config` file the URL is one key, base URL followed by path: `url={base}{path}`, and the passphrase is `token={passphrase}`.\n\n{url_note}"
+        "title": "Pair a panel device",
+        "description": "Enter these values in the device's Panel Control settings.\n\nBase URL: `{base}`\n\nPassphrase: `{passphrase}`\n\nIn the `config` file this is `url={base}` and `token={passphrase}`. The device binds itself to this entry on its first request.\n\n{url_note}"
       }
-    },
-    "error": {
-      "name_required": "Enter a name."
-    },
-    "abort": {
-      "already_configured": "This device is already configured."
     }
   },
   "options": {

@@ -6,7 +6,7 @@ How it works: the device only makes outbound requests. It says hello (declared c
 
 ## Install (HACS)
 
-HACS -> menu (top right) -> Custom repositories -> `https://github.com/panel-control/ha-control`, type Integration -> Add -> open "Panel Control" -> Download -> restart Home Assistant. Then Settings -> Devices & services -> Add integration -> "Panel Control" -> name the device -> note the base URL, path and 4-word passphrase for the client.
+HACS -> menu (top right) -> Custom repositories -> `https://github.com/panel-control/ha-control`, type Integration -> Add -> open "Panel Control" -> Download -> restart Home Assistant. Then Settings -> Devices & services -> Add integration -> "Panel Control" -> note the base URL and 4-word passphrase for the client.
 
 Without HACS: copy `custom_components/panel_control` into `<HA config>/custom_components/` and restart.
 
@@ -16,7 +16,7 @@ Release: bump `version` in `custom_components/panel_control/manifest.json`, comm
 
 - Tests: `uv venv --python 3.14 .venv && uv pip install --python .venv/bin/python pytest-homeassistant-custom-component jsonschema`, then `.venv/bin/python -m pytest -q`.
 - `sh build.sh` -> `dist/custom_components/panel_control/` and `dist/panel_control.zip` (deterministic, git-ignored).
-- Interim dev Home Assistant (uses the venv, config in git-ignored `.dev-ha/`, installs the build output): `sh dev-ha.sh start|restart|stop|status|reset|logs`; `.venv/bin/python dev_ha.py pair [NAME]` adds the integration and prints the client's `url=`/`token=` lines, `... states` lists entities, `... call light.turn_on '{"entity_id":"light.kindle_frontlight","brightness":128}'` calls a service, `... enable|disable cpu_load ...` toggles entities. Login `admin` / `admin` (`DEV_HA_PASS` overrides). It listens on the LAN so a device can reach it: stop it when unused. First start installs HA's requirements into the venv (`dev_ha_deps.py`); two voice packages without a Python 3.14 wheel are stubbed in `dev-stubs/` (dev only). `dev-ha.sh start` ends with `web UI backend ok`.
+- Interim dev Home Assistant (uses the venv, config in git-ignored `.dev-ha/`, installs the build output): `sh dev-ha.sh start|restart|stop|status|reset|logs`; `.venv/bin/python dev_ha.py pair` adds the integration and prints the client's `url=`/`token=` lines, `... states` lists entities, `... call light.turn_on '{"entity_id":"light.kindle_frontlight","brightness":128}'` calls a service, `... enable|disable cpu_load ...` toggles entities. Login `admin` / `admin` (`DEV_HA_PASS` overrides). It listens on the LAN so a device can reach it: stop it when unused. First start installs HA's requirements into the venv (`dev_ha_deps.py`); two voice packages without a Python 3.14 wheel are stubbed in `dev-stubs/` (dev only). `dev-ha.sh start` ends with `web UI backend ok`.
 
 ## Contract
 

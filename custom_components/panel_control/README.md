@@ -45,9 +45,8 @@ No lock capability exists in v1. The reasons are device-agnostic and live in the
 
 ## Pairing
 
-1. Enter a name (for example "Kitchen Kindle"). It becomes the device id (a slug of the name).
-2. The next screen shows the base URL (e.g. `http://192.168.1.10:8123`), the path (`/api/panel_control/<device_id>`) and a 4-word passphrase. Enter them in the Kindle's Panel Control settings, or write them into the Kindle `config` file over USB as `url=` (base URL followed by path, one value) and `token=`.
-3. Submit to create the entry.
+1. The screen shows the base URL (e.g. `http://192.168.1.10:8123`, no path) and a 4-word passphrase. There is no name to enter. Enter them in the Kindle's Panel Control settings, or write them into the Kindle `config` file over USB as `url=` and `token=`.
+2. Submit to create the entry. It starts unbound: the first device that presents the passphrase and its `X-Panel-Device` id binds itself to the entry (a different device id is then rejected with `409 device_mismatch`, as is an id already bound to another entry). The device name comes from the device's hello (changeable in Home Assistant); regenerating the passphrase in the options unbinds the entry.
 
 The passphrase is typed by hand on the device, so it is forgiving: lowercase words from a 674-word list, compared ignoring case, spaces and hyphens. Four words give about 37.6 bits; with the lockout (10 bad tokens per IP, then 5 minutes locked) that is enough on a LAN. Passphrases generated before (5 words) keep working.
 
@@ -58,7 +57,7 @@ The Kindle cannot resolve `.local` or bare hostnames, only IP addresses, so the 
 - Enabling an entity makes the device start reporting it, within one heartbeat (60 s).
 - `ip_address`, `ssid` and `mac_address` are sensitive diagnostics: disabled by default and never logged.
 - The hello `mac` is stored in the device registry even while the `mac_address` entity is disabled. A paired device that claims another device's MAC would be merged into that device.
-- Enabling or disabling an entity takes effect on the device within one heartbeat (60 s) and also triggers a reload of the integration, which Home Assistant starts a few seconds after the change. A request that arrives during that reload can get a transient `404 unknown_device` or `409 hello_required`. The device handles both by backing off and re-sending hello.
+- Enabling or disabling an entity takes effect on the device within one heartbeat (60 s) and also triggers a reload of the integration, which Home Assistant starts a few seconds after the change. A request that arrives during that reload can get a transient `409 hello_required`. The device handles both by backing off and re-sending hello.
 - The Kindle `config` file also accepts optional `device_name` and `send_serial=1`.
 
 ## Behaviour

@@ -10,10 +10,12 @@ from homeassistant.setup import async_setup_component
 from custom_components.panel_control import views
 from custom_components.panel_control.const import DOMAIN
 
-from fake_device import CONTRACT, FakeDevice
+from fake_device import CONTRACT, DEV, FakeDevice
+
+OTHER = "11111111-2222-4333-8444-555555555555"
 
 PASS = "maple-orbit-tiger-quilt-ember"
-BASE = "/api/panel_control/kindle_test"
+BASE = "/api/panel_control"
 
 
 @pytest.fixture(autouse=True)
@@ -23,26 +25,25 @@ def _enable(enable_custom_integrations):
 
 @pytest.fixture
 async def setup(hass, hass_client_no_auth):
-    entry = MockConfigEntry(domain=DOMAIN, unique_id="kindle_test",
-                            data={"device_id": "kindle_test", "passphrase": PASS, "name": "K"})
+    entry = MockConfigEntry(domain=DOMAIN, version=2, entry_id="kindle_test", data={"passphrase": PASS})
     entry.add_to_hass(hass)
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     client = await hass_client_no_auth()
     rt = hass.data[DOMAIN]["entries"][entry.entry_id][0]
-    return client, FakeDevice(client, BASE, PASS), rt
+    return client, FakeDevice(client, PASS), rt
 
 
 async def test_hello_ok_returns_config(setup):
     _, dev, rt = setup
     status, body, _ = await dev.hello()
-    assert status == 200 and body["contract"] == 1
+    assert status == 200 and body["contract"] == 2
     assert "brightness" in body["config"]["enabled"] and "ssid" not in body["config"]["enabled"]
 
 
 async def test_wrong_token_401_then_lockout_429(setup):
     client, dev, _ = setup
-    bad = FakeDevice(client, BASE, "nope")
+    bad = FakeDevice(client, "nope")
     for _ in range(10):
         assert (await bad.hello())[0] == 401
     assert (await bad.hello())[0] == 429
@@ -51,7 +52,7 @@ async def test_wrong_token_401_then_lockout_429(setup):
 async def test_token_normalization_accepted(setup):
     client, _, _ = setup
     for tok in (PASS.upper(), PASS.replace("-", " "), f"  {PASS} "):
-        assert (await FakeDevice(client, BASE, tok).hello())[0] == 200
+        assert (await FakeDevice(client, tok).hello())[0] == 200
 
 
 async def test_missing_header_401(setup):
@@ -59,9 +60,40 @@ async def test_missing_header_401(setup):
     assert (await client.post(f"{BASE}/hello", json={})).status == 401
 
 
-async def test_unknown_device_404(setup):
+async def test_bad_device_header_400(setup):
     client, _, _ = setup
-    assert (await FakeDevice(client, "/api/panel_control/nope", PASS).hello())[0] == 404
+    for bad in (None, "", "nope", DEV.upper(), DEV + "0"):
+        status, body, _ = await FakeDevice(client, PASS, bad).hello()
+        assert (status, body["error"]) == (400, "bad_device_id")
+
+
+async def test_binds_on_first_request(hass, setup):
+    client, dev, rt = setup
+    entry = hass.config_entries.async_get_entry("kindle_test")
+    assert "device_id" not in entry.data
+    assert (await dev.hello())[0] == 200
+    assert entry.data["device_id"] == DEV and entry.unique_id == DEV
+    await hass.async_block_till_done()
+    assert hass.data[DOMAIN]["entries"]["kindle_test"][0] is rt  # binding did not reload
+    assert (await dev.state({}))[0] == 200
+
+
+async def test_other_device_409_after_binding(setup):
+    client, dev, _ = setup
+    await dev.hello()
+    status, body, _ = await FakeDevice(client, PASS, OTHER).hello()
+    assert (status, body["error"]) == (409, "device_mismatch")
+    assert (await dev.hello())[0] == 200
+
+
+async def test_device_bound_elsewhere_409(hass, setup):
+    client, _, _ = setup
+    MockConfigEntry(domain=DOMAIN, version=2, data={"passphrase": "other-pass-word-here", "device_id": OTHER},
+                    unique_id=OTHER).add_to_hass(hass)
+    await hass.config_entries.async_setup(hass.config_entries.async_entries(DOMAIN)[-1].entry_id)
+    status, body, _ = await FakeDevice(client, PASS, OTHER).hello()
+    assert (status, body["error"]) == (409, "device_mismatch")
+    assert "device_id" not in hass.config_entries.async_get_entry("kindle_test").data
 
 
 async def test_invalid_payload_400(setup):
@@ -73,7 +105,7 @@ async def test_invalid_payload_400(setup):
 
 async def test_unsupported_contract_400(setup):
     _, dev, _ = setup
-    status, body, _ = await dev.hello({"contract": 2})
+    status, body, _ = await dev.hello({"contract": 1})
     assert (status, body["error"]) == (400, "unsupported_contract")
 
 
@@ -137,9 +169,9 @@ async def test_surrogate_token_is_401_and_counts(hass, setup):
     req = SimpleNamespace(app={"hass": hass}, remote="1.2.3.4",
                           headers={"Authorization": "Bearer \udcff"})
     for _ in range(10):
-        r = views.HelloView()._auth(req, "kindle_test")
+        r = views.HelloView()._auth(req)
         assert r.status == 401
-    assert views.HelloView()._auth(req, "kindle_test").status == 429
+    assert views.HelloView()._auth(req).status == 429
 
 
 async def _hello_mut(dev, mutate):
@@ -197,10 +229,11 @@ async def test_config_endpoint(setup):
 
 async def test_error_precedence(setup):
     client, dev, _ = setup
-    assert (await FakeDevice(client, "/api/panel_control/nope", "bad").hello())[0] == 404
-    bad = FakeDevice(client, BASE, "bad")
-    assert (await bad.hello())[0] == 401
-    assert (await dev.hello({"contract": 2}))[1]["error"] == "unsupported_contract"
+    bad = FakeDevice(client, "bad", None)
+    assert (await bad.hello())[0] == 401  # token before device header
+    assert (await FakeDevice(client, PASS, "x").hello())[0] == 400  # header before binding
+    assert (await dev.hello({"contract": 1}))[1]["error"] == "unsupported_contract"
+    assert (await FakeDevice(client, PASS, OTHER).hello())[0] == 409  # mismatch before contract/schema
     await dev.hello()
     # state before hello on a restored runtime, with an invalid body too
     rt = setup[2]
@@ -232,7 +265,7 @@ async def test_x_forwarded_for_ignored(setup):
     req = SimpleNamespace(app={"hass": hass}, remote="1.2.3.4",
                           headers={"Authorization": "Bearer wrong", "X-Forwarded-For": "9.9.9.9"})
     with patch.object(Lockout, "record_failure") as spy:
-        resp = views.HelloView()._auth(req, "kindle_test")
+        resp = views.HelloView()._auth(req)
     assert resp.status == 401
     spy.assert_called_once_with("1.2.3.4")
 
@@ -243,7 +276,7 @@ HUGE = 10**400
 async def test_huge_ints_rejected_cleanly(setup):
     _, dev, _ = setup
     for k in ("min", "max"):
-        h = {"contract": 1, "agent_version": "1", "capabilities": [{"id": "brightness", k: HUGE}],
+        h = {"contract": 2, "agent_version": "1", "capabilities": [{"id": "brightness", k: HUGE}],
              "device": {"name": "a", "manufacturer": "b", "model": "c", "sw_version": "d"}}
         assert (await dev.hello(h))[0] == 400
     await dev.hello()
@@ -260,7 +293,7 @@ async def test_state_time_bounds(setup, t, status):
 
 
 def _hello_with(**cap):
-    return {"contract": 1, "agent_version": "1", "capabilities": [{"id": "brightness", **cap}],
+    return {"contract": 2, "agent_version": "1", "capabilities": [{"id": "brightness", **cap}],
             "device": {"name": "a", "manufacturer": "b", "model": "c", "sw_version": "d"}}
 
 

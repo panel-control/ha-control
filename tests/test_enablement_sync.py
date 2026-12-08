@@ -11,7 +11,7 @@ from homeassistant.setup import async_setup_component
 from custom_components.panel_control.const import DOMAIN
 
 from fake_device import FakeDevice
-from test_entities import BASE, PASS, _eid, _hello_ok, setup, setup_pre  # noqa: F401
+from test_entities import PASS, _eid, _hello_ok, setup, setup_pre  # noqa: F401
 
 
 @pytest.fixture(autouse=True)
@@ -108,23 +108,22 @@ async def test_corrupt_store_does_not_fail_setup(hass, hass_client_no_auth, hass
         did = f"k{i}"
         hass_storage[f"{DOMAIN}.{did}"] = {"version": 1, "minor_version": 1, "key": f"{DOMAIN}.{did}",
                                            "data": payload}
-        e = MockConfigEntry(domain=DOMAIN, unique_id=did, data={"device_id": did, "passphrase": PASS, "name": "K"})
+        e = MockConfigEntry(domain=DOMAIN, version=2, entry_id=did, data={"passphrase": PASS})
         e.add_to_hass(hass)
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     client = await hass_client_no_auth()
     for i in range(5):
-        d = FakeDevice(client, f"/api/panel_control/k{i}", PASS)
+        d = FakeDevice(client, PASS)
         assert (await d.hello())[0] == 200
 
 
 async def _boot(hass, hass_client_no_auth, hass_storage, did, stored):
     hass_storage[f"{DOMAIN}.{did}"] = stored
-    MockConfigEntry(domain=DOMAIN, unique_id=did, data={"device_id": did, "passphrase": PASS,
-                                                        "name": "K"}).add_to_hass(hass)
+    MockConfigEntry(domain=DOMAIN, version=2, entry_id=did, data={"passphrase": PASS}).add_to_hass(hass)
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
-    return FakeDevice(await hass_client_no_auth(), f"/api/panel_control/{did}", PASS)
+    return FakeDevice(await hass_client_no_auth(), PASS)
 
 
 @pytest.mark.parametrize("ver", [(99, 1), (1, 99), (0, 0)])
@@ -233,7 +232,7 @@ async def test_unload_wakes_waiting_poll(hass, setup):
 
 
 async def test_failed_setup_leaves_no_runtime(hass):
-    entry = MockConfigEntry(domain=DOMAIN, unique_id="kf", data={"device_id": "kf", "passphrase": PASS, "name": "K"})
+    entry = MockConfigEntry(domain=DOMAIN, version=2, entry_id="kf", data={"passphrase": PASS})
     entry.add_to_hass(hass)
     with patch("homeassistant.config_entries.ConfigEntries.async_forward_entry_setups",
                side_effect=RuntimeError("boom")):

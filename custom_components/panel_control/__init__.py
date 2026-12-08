@@ -1,6 +1,6 @@
 """Panel Control integration.
 
-Persistence: one Store per entry (`panel_control.<device_id>`) holds the declared
+Persistence: one Store per entry (`panel_control.<entry_id>`) holds the declared
 capabilities and the hello device block (without serial_number), so entities exist
 (unavailable) after a restart until the device sends hello again.
 """
@@ -41,8 +41,8 @@ def _clean_caps(items: list) -> list[dict]:
     return list(out.values())
 
 
-def _store(hass: HomeAssistant, device_id: str) -> Store:
-    return Store(hass, 1, f"{DOMAIN}.{device_id}")
+def _store(hass: HomeAssistant, key: str) -> Store:
+    return Store(hass, 1, f"{DOMAIN}.{key}")
 
 
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
@@ -64,12 +64,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    device_id = entry.data["device_id"]
-    store = _store(hass, device_id)
+    key = entry.entry_id  # the device id is only known after binding
+    store = _store(hass, key)
     try:
         saved = await store.async_load()
     except Exception:  # noqa: BLE001 - e.g. unknown stored version: start empty, hello refills it
-        _LOGGER.warning("panel_control %s: stored data unreadable, starting empty", device_id)
+        _LOGGER.warning("panel_control %s: stored data unreadable, starting empty", key)
         saved = None
     if not isinstance(saved, dict):
         saved = {}
@@ -78,7 +78,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     dev = saved.get("device")
     dev = {k: v for k, v in dev.items() if k in _SAFE_DEVICE and isinstance(v, str)} \
         if isinstance(dev, dict) else {}
-    rt = DeviceRuntime(device_id, default_enabled)
+    rt = DeviceRuntime(key, default_enabled)
     # no hello yet: state/commands/config answer 409 until one arrives
     rt.restore(caps, dev)
     hass.data[DOMAIN]["entries"][entry.entry_id] = (rt, entry.data["passphrase"])
@@ -94,14 +94,14 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
     @callback
     def tick(_now) -> None:
-        async_dispatcher_send(hass, state_signal(device_id), {})
+        async_dispatcher_send(hass, state_signal(key), {})
 
     sync_device()
-    entry.async_on_unload(async_dispatcher_connect(hass, hello_signal(device_id), on_hello))
+    entry.async_on_unload(async_dispatcher_connect(hass, hello_signal(key), on_hello))
     # brightness used to be a number entity: drop the orphan before platforms are set up
     reg = er.async_get(hass)
     for e in er.async_entries_for_config_entry(reg, entry.entry_id):
-        if e.domain == "number" and e.unique_id == f"{device_id}_brightness":
+        if e.domain == "number" and e.unique_id == f"{key}_brightness":
             reg.async_remove(e.entity_id)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
 
@@ -114,7 +114,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         if event.data["action"] == "remove":  # entry already gone, cannot tell whose it was
             return sync_enabled()
         e = er.async_get(hass).async_get(event.data["entity_id"])
-        if e and e.platform == DOMAIN and e.unique_id.startswith(f"{device_id}_"):
+        if e and e.platform == DOMAIN and e.unique_id.startswith(f"{key}_"):
             sync_enabled()
 
     sync_enabled()
@@ -126,6 +126,8 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    if hass.data[DOMAIN]["entries"].get(entry.entry_id, (None, None))[1] == entry.data["passphrase"]:
+        return  # binding only changes device_id: nothing to reload
     await hass.config_entries.async_reload(entry.entry_id)
 
 
@@ -139,4 +141,24 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def async_remove_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    await _store(hass, entry.data["device_id"]).async_remove()
+    await _store(hass, entry.entry_id).async_remove()
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """v1 (named device_id, name) to v2 (unbound: the device binds itself, same passphrase)."""
+    if entry.version == 1:
+        old = entry.data["device_id"]
+        await er.async_migrate_entries(hass, entry.entry_id, lambda e: {
+            "new_unique_id": f"{entry.entry_id}_{e.unique_id[len(old) + 1:]}"}
+            if e.unique_id.startswith(f"{old}_") else None)
+        reg = dr.async_get(hass)
+        for dev in dr.async_entries_for_config_entry(reg, entry.entry_id):
+            if (DOMAIN, old) in dev.identifiers:
+                reg.async_update_device(dev.id, new_identifiers={(DOMAIN, entry.entry_id)})
+        saved = await _store(hass, old).async_load()
+        if saved:
+            await _store(hass, entry.entry_id).async_save(saved)
+        await _store(hass, old).async_remove()
+        hass.config_entries.async_update_entry(
+            entry, data={"passphrase": entry.data["passphrase"]}, unique_id=None, version=2)
+    return True

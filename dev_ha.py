@@ -1,6 +1,6 @@
 """Talks to the interim dev Home Assistant (dev-ha.sh): pair a device, list entities.
 
-  dev_ha.py pair [NAME]   add the integration, print the Kindle config lines (url=..., token=...)
+  dev_ha.py pair          add the integration, print the Kindle config lines (url=..., token=...)
   dev_ha.py states        list panel_control entity states (value masked for sensitive ids)
   dev_ha.py call DOMAIN.SERVICE '{"entity_id": "...", ...}'   call a service (e.g. light.turn_on)
   dev_ha.py check         verify the websocket calls the web UI needs at startup (get_services, get_config, get_states)
@@ -47,11 +47,10 @@ def login():
                 form=True)["access_token"]
 
 
-def pair(name):
+def pair():
     tok = login()
     flow = call("/api/config/config_entries/flow", {"handler": "panel_control", "show_advanced_options": False}, tok)
-    flow = call("/api/config/config_entries/flow/" + flow["flow_id"], {"name": name}, tok)
-    if flow.get("step_id") != "pairing":
+    if flow.get("step_id") != "user":
         sys.exit("unexpected flow step: %r" % flow)
     ph = flow["description_placeholders"]
     done = call("/api/config/config_entries/flow/" + flow["flow_id"], {}, tok)
@@ -59,7 +58,7 @@ def pair(name):
         sys.exit("pairing did not create an entry: %r" % done)
     if ph.get("url_note"):
         print("# note: " + ph["url_note"], file=sys.stderr)
-    print("url=" + ph["url"])
+    print("url=" + ph["base"])
     print("token=" + ph["passphrase"])
 
 
@@ -145,7 +144,7 @@ def check():
 if __name__ == "__main__":
     cmd = sys.argv[1] if len(sys.argv) > 1 else ""
     if cmd == "pair":
-        pair(sys.argv[2] if len(sys.argv) > 2 else "Kindle")
+        pair()
     elif cmd == "states":
         states()
     elif cmd == "check":

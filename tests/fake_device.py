@@ -4,6 +4,7 @@ from pathlib import Path
 
 import jsonschema
 
+DEV = "0b9d7f2e-4c1a-4e5b-9a3d-6f1e2c3b4a5d"
 CONTRACT = Path(__file__).resolve().parents[1] / "contract"
 
 
@@ -12,11 +13,15 @@ def _schema(name):
 
 
 class FakeDevice:
-    def __init__(self, client, base: str, token: str):
-        self.client, self.base, self.token = client, base, token
+    def __init__(self, client, token: str, device_id: str = DEV):
+        self.client, self.token, self.device_id = client, token, device_id
+        self.base = "/api/panel_control"
 
     def _headers(self):
-        return {"Authorization": f"Bearer {self.token}"}
+        h = {"Authorization": f"Bearer {self.token}"}
+        if self.device_id is not None:
+            h["X-Panel-Device"] = self.device_id
+        return h
 
     async def _finish(self, resp, schema):
         raw = await resp.text()

@@ -1,4 +1,4 @@
-"""Config flow: ask for a name, then show the URL and passphrase to copy into the Kindle config."""
+"""Config flow: generate a passphrase and show it with the URL to copy into the Kindle config."""
 import ipaddress
 from urllib.parse import urlparse
 
@@ -7,7 +7,6 @@ import voluptuous as vol
 from homeassistant.components.network import async_get_source_ip
 from homeassistant.config_entries import ConfigFlow, OptionsFlow
 from homeassistant.core import HomeAssistant
-from homeassistant.util import slugify
 
 from . import passphrase
 from .const import DOMAIN
@@ -42,42 +41,18 @@ async def _base_url(hass: HomeAssistant) -> tuple[str, str]:
 
 
 class PanelControlConfigFlow(ConfigFlow, domain=DOMAIN):
-    VERSION = 1
+    VERSION = 2
 
     def __init__(self):
-        self._name = ""
-        self._device_id = ""
-        self._passphrase = ""
+        self._passphrase = passphrase.generate()
 
     async def async_step_user(self, user_input=None):
-        errors = {}
         if user_input is not None:
-            name = user_input["name"].strip()
-            if not name:
-                errors["name"] = "name_required"
-            else:
-                base = slugify(name)  # empty slug becomes "unknown"
-                taken = {e.unique_id for e in self._async_current_entries(include_ignore=True)}
-                device_id, n = base, 1
-                while device_id in taken:
-                    n += 1
-                    device_id = f"{base}_{n}"
-                await self.async_set_unique_id(device_id)
-                self._abort_if_unique_id_configured()
-                self._name, self._device_id = name, device_id
-                self._passphrase = passphrase.generate()
-                return await self.async_step_pairing()
-        return self.async_show_form(step_id="user", data_schema=vol.Schema({vol.Required("name"): str}),
-                                    errors=errors)
-
-    async def async_step_pairing(self, user_input=None):
-        if user_input is not None:
-            return self.async_create_entry(title=self._name, data={
-                "device_id": self._device_id, "passphrase": self._passphrase, "name": self._name})
+            # unbound: the first device to present this passphrase binds itself
+            return self.async_create_entry(title="Panel Control", data={"passphrase": self._passphrase})
         base, note = await _base_url(self.hass)
-        return self.async_show_form(step_id="pairing", description_placeholders={
-            "base": base, "path": f"/api/{DOMAIN}/{self._device_id}", "passphrase": self._passphrase,
-            "url_note": note})
+        return self.async_show_form(step_id="user", description_placeholders={
+            "base": base, "passphrase": self._passphrase, "url_note": note})
 
     @staticmethod
     def async_get_options_flow(config_entry):
@@ -89,7 +64,7 @@ class PanelControlOptionsFlow(OptionsFlow):
         if user_input is not None:
             self._new = passphrase.generate()
             self.hass.config_entries.async_update_entry(
-                self.config_entry, data={**self.config_entry.data, "passphrase": self._new})
+                self.config_entry, data={"passphrase": self._new}, unique_id=None)  # also unbinds
             return await self.async_step_done()
         return self.async_show_form(step_id="init")
 

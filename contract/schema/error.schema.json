@@ -6,7 +6,8 @@
     "error": {
       "enum": [
         "unauthorized",
-        "unknown_device",
+        "bad_device_id",
+        "device_mismatch",
         "hello_required",
         "invalid_payload",
         "unsupported_contract",

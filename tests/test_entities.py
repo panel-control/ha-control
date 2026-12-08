@@ -14,7 +14,6 @@ from custom_components.panel_control.const import DOMAIN
 from fake_device import CONTRACT, FakeDevice
 
 PASS = "maple-orbit-tiger-quilt-ember"
-BASE = "/api/panel_control/kindle_test"
 
 
 @pytest.fixture(autouse=True)
@@ -24,8 +23,8 @@ def _enable(enable_custom_integrations):
 
 @pytest.fixture
 def setup_pre(hass):
-    entry = MockConfigEntry(domain=DOMAIN, unique_id="kindle_test", title="Kitchen Kindle",
-                            data={"device_id": "kindle_test", "passphrase": PASS, "name": "K"})
+    entry = MockConfigEntry(domain=DOMAIN, version=2, entry_id="kindle_test", title="Kitchen Kindle",
+                            data={"passphrase": PASS})
     entry.add_to_hass(hass)
     return entry
 
@@ -36,7 +35,7 @@ async def setup(hass, hass_client_no_auth, setup_pre):
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     client = await hass_client_no_auth()
-    return entry, FakeDevice(client, BASE, PASS)
+    return entry, FakeDevice(client, PASS)
 
 
 def _hello():
@@ -99,7 +98,7 @@ async def test_number_set_queues_command(hass, setup):
 async def test_brightness_is_light_not_number_and_warmth_stays_number(hass, setup):
     entry, dev = setup
     await _hello_ok(hass, dev)
-    assert _eid(hass, "light", "brightness") == "light.kitchen_kindle_frontlight"
+    assert _eid(hass, "light", "brightness") == "light.kindle_frontlight"
     assert _eid(hass, "number", "brightness") is None
     assert len(_ents(hass, entry)) == 24
     h = _hello()
@@ -274,7 +273,7 @@ async def test_device_info_from_hello(hass, setup):
     h["device"].update(mac="AA:BB:CC:DD:EE:FF", hw_version="rev2")
     await _hello_ok(hass, dev, h)
     d = dr.async_entries_for_config_entry(dr.async_get(hass), entry.entry_id)[0]
-    assert d.name == "Kitchen Kindle" and d.manufacturer == "Amazon"
+    assert d.name == "Kindle" and d.manufacturer == "Amazon"
     assert d.model == "Kindle Paperwhite 1 (EY21)" and d.sw_version == "5.16.2" and d.hw_version == "rev2"
     assert (dr.CONNECTION_NETWORK_MAC, "aa:bb:cc:dd:ee:ff") in d.connections
 
@@ -340,5 +339,5 @@ async def test_sleep_button_named_toggle_sleep_fresh_id(hass, setup):
     entry, dev = setup
     await _hello_ok(hass, dev)
     eid = _eid(hass, "button", "sleep")
-    assert eid == "button.kitchen_kindle_toggle_sleep"
-    assert hass.states.get(eid).attributes["friendly_name"] == "Kitchen Kindle Toggle sleep"
+    assert eid == "button.kindle_toggle_sleep"
+    assert hass.states.get(eid).attributes["friendly_name"] == "Kindle Toggle sleep"

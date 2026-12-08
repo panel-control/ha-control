@@ -52,9 +52,9 @@ def _coerce(cat: dict, v):
 
 
 class DeviceRuntime:
-    def __init__(self, device_id: str, enabled_default: Callable[[str], bool],
+    def __init__(self, entry_id: str, enabled_default: Callable[[str], bool],
                  now: Callable[[], float] = lambda: time.time()) -> None:  # late-bound: freezable
-        self.device_id = device_id
+        self.entry_id = entry_id
         self._default = enabled_default
         self._now = now
         self.declared: dict[str, dict] = {}
@@ -123,10 +123,10 @@ class DeviceRuntime:
         for a in failed[:5]:
             err = _CTRL.sub(" ", str(a.get("error") or ""))[:100]
             cid = _CTRL.sub(" ", str(a.get("id")))[:32]
-            _LOG.warning("device %s: command %s (capability %s) failed: %s", self.device_id,
+            _LOG.warning("device %s: command %s (capability %s) failed: %s", self.entry_id,
                          cid, self._recent.get(a["id"] if isinstance(a.get("id"), str) else "", "unknown"), err)
         if len(failed) > 5:
-            _LOG.warning("device %s: %d more failed acks not shown", self.device_id, len(failed) - 5)
+            _LOG.warning("device %s: %d more failed acks not shown", self.entry_id, len(failed) - 5)
         ok = lambda i: i in self.declared and i in enabled  # noqa: E731
         out = {i: _coerce(CATALOG[i], v) for i, v in state.get("values", {}).items()
                if ok(i) and i != "clock_offset" and CATALOG[i]["access"] != "w"}

@@ -1,12 +1,13 @@
 """Contract HTTP views. HA auth is bypassed on purpose: the bearer passphrase is checked instead.
 
-Check order: lockout (by socket peer, never X-Forwarded-For), unknown device, token,
+Check order: lockout (by socket peer, never X-Forwarded-For), token, X-Panel-Device, binding,
 then hello_required / unsupported_contract, then body validation.
 """
 from __future__ import annotations
 
 import json
 import math
+import re
 
 from aiohttp import web
 from homeassistant.components.http import HomeAssistantView
@@ -23,10 +24,11 @@ HEARTBEAT_S = 60
 POLL_WAIT_S = 25
 _DEVICE_REQ = ("name", "manufacturer", "model", "sw_version")
 _DEVICE_OPT = ("hw_version", "mac", "serial_number")
+_UUID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
 
 
-def signal(device_id: str) -> str:
-    return f"{DOMAIN}_state_{device_id}"
+def signal(entry_id: str) -> str:
+    return f"{DOMAIN}_state_{entry_id}"
 
 
 def _dump(body, status=200) -> web.Response:
@@ -109,8 +111,8 @@ def _validate_state(b) -> str | None:
 class _Base(HomeAssistantView):
     requires_auth = False
 
-    def _auth(self, request: web.Request, device_id: str):
-        """Return (entry_id, runtime) or an error response.
+    def _auth(self, request: web.Request):
+        """Return (entry_id, runtime) or an error response; binds an unbound entry to X-Panel-Device.
 
         The lockout key is request.remote (the socket peer), never X-Forwarded-For; behind a
         reverse proxy HA's own forwarded-header middleware decides what request.remote is.
@@ -120,23 +122,34 @@ class _Base(HomeAssistantView):
         lockout, ip = data.get("lockout"), request.remote
         if lockout and lockout.is_locked(ip):
             return _err(429, "locked_out")
-        found = next(((eid, rt, stored) for eid, (rt, stored) in data.get("entries", {}).items()
-                      if rt.device_id == device_id), None)
-        if found is None:
-            return _err(404, "unknown_device")
-        eid, rt, stored = found
         h = request.headers.get("Authorization", "")
         scheme, _, token = h.partition(" ")
-        if scheme.lower() != "bearer" or not token.strip() or not pp.matches(stored, token):
+        found = next(((eid, rt) for eid, (rt, stored) in data.get("entries", {}).items()
+                      if scheme.lower() == "bearer" and token.strip() and pp.matches(stored, token)), None)
+        if found is None:
             lockout.record_failure(ip)
             return _err(401, "unauthorized")
         lockout.record_success(ip)
+        eid, rt = found
+        device_id = request.headers.get("X-Panel-Device", "")
+        if not _UUID.fullmatch(device_id):
+            return _err(400, "bad_device_id")
+        entries = hass.config_entries
+        entry = entries.async_get_entry(eid)
+        bound = entry.data.get("device_id")
+        if bound is None:
+            if any(e.data.get("device_id") == device_id for e in entries.async_entries(DOMAIN)):
+                return _err(409, "device_mismatch")
+            entries.async_update_entry(entry, data={**entry.data, "device_id": device_id},
+                                       unique_id=device_id)
+        elif bound != device_id:
+            return _err(409, "device_mismatch")
         rt.touch()
         return eid, rt
 
-    def _gate(self, request, device_id):
+    def _gate(self, request):
         """Auth plus the hello_required check for state/commands/config."""
-        a = self._auth(request, device_id)
+        a = self._auth(request)
         if isinstance(a, web.Response):
             return a
         if a[1].needs_hello:
@@ -152,50 +165,50 @@ class _Base(HomeAssistantView):
 
 
 class HelloView(_Base):
-    url = "/api/panel_control/{device_id}/hello"
+    url = "/api/panel_control/hello"
     name = "api:panel_control:hello"
 
-    async def post(self, request, device_id):
-        a = self._auth(request, device_id)
+    async def post(self, request):
+        a = self._auth(request)
         if isinstance(a, web.Response):
             return a
         eid, rt = a
         body = await self._json(request)
         if isinstance(body, dict) and "contract" in body and not (
-                type(body["contract"]) is int and body["contract"] == 1):
+                type(body["contract"]) is int and body["contract"] == 2):
             return _err(400, "unsupported_contract")
         if (bad := _validate_hello(body)) is not None:
             return _err(400, "invalid_payload", bad)
         rt.apply_hello(body)
         rt.set_enabled(compute_enabled(request.app["hass"], eid, rt))
-        async_dispatcher_send(request.app["hass"], hello_signal(device_id))
-        return _dump({"contract": 1, "heartbeat_s": HEARTBEAT_S, "poll_wait_s": POLL_WAIT_S,
+        async_dispatcher_send(request.app["hass"], hello_signal(eid))
+        return _dump({"contract": 2, "heartbeat_s": HEARTBEAT_S, "poll_wait_s": POLL_WAIT_S,
                       "config": rt.config(rt.enabled)})
 
 
 class StateView(_Base):
-    url = "/api/panel_control/{device_id}/state"
+    url = "/api/panel_control/state"
     name = "api:panel_control:state"
 
-    async def post(self, request, device_id):
-        a = self._gate(request, device_id)
+    async def post(self, request):
+        a = self._gate(request)
         if isinstance(a, web.Response):
             return a
-        _, rt = a
+        eid, rt = a
         body = await self._json(request)
         if (bad := _validate_state(body)) is not None:
             return _err(400, "invalid_payload", bad)
         values = rt.apply_state(body, rt.enabled)
-        async_dispatcher_send(request.app["hass"], signal(device_id), values)
+        async_dispatcher_send(request.app["hass"], signal(eid), values)
         return _dump({"config_rev": rt.config(rt.enabled)["config_rev"]})
 
 
 class CommandsView(_Base):
-    url = "/api/panel_control/{device_id}/commands"
+    url = "/api/panel_control/commands"
     name = "api:panel_control:commands"
 
-    async def get(self, request, device_id):
-        a = self._gate(request, device_id)
+    async def get(self, request):
+        a = self._gate(request)
         if isinstance(a, web.Response):
             return a
         _, rt = a
@@ -212,11 +225,11 @@ class CommandsView(_Base):
 
 
 class ConfigView(_Base):
-    url = "/api/panel_control/{device_id}/config"
+    url = "/api/panel_control/config"
     name = "api:panel_control:config"
 
-    async def get(self, request, device_id):
-        a = self._gate(request, device_id)
+    async def get(self, request):
+        a = self._gate(request)
         if isinstance(a, web.Response):
             return a
         c = a[1].config(a[1].enabled)
