@@ -164,6 +164,7 @@ class DeviceRuntime:
         else:
             raise ValueError(f"{capability} not commandable")
         self._counter += 1
+        _LOG.debug("device %s: queued command %s for %s", self.entry_id, f"c{self._counter:x}", capability)
         cid = f"c{self._counter:x}"
         self._recent[cid] = capability
         while len(self._recent) > 64:

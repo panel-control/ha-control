@@ -52,6 +52,18 @@ The passphrase is typed by hand on the device, so it is forgiving: lowercase wor
 
 The Kindle cannot resolve `.local` or bare hostnames, only IP addresses, so the URL must contain an IP. The flow uses your internal URL if set, otherwise the detected LAN IP, and shows a warning when the URL is a hostname or no IP could be determined. In that case put the LAN IP of the HA machine in the config yourself.
 
+## Debug logging
+
+Add to `configuration.yaml`, then restart (or call `logger.set_level`):
+
+```yaml
+logger:
+  logs:
+    custom_components.panel_control: debug
+```
+
+Debug shows every request (endpoint, device id), state summaries, long-poll results and queued commands. Secrets (passphrase, bearer token) and the device serial are never logged.
+
 ## Entities
 
 - Enabling an entity makes the device start reporting it, within one heartbeat (60 s).
