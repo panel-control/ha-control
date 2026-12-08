@@ -3,13 +3,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 
 from .const import DOMAIN
+from .core import CATALOG, DeviceRuntime, default_enabled
 from .mapping import platform_for
-from .runtime import CATALOG, DeviceRuntime
-
-
-def default_enabled(cap_id: str) -> bool:
-    c = CATALOG[cap_id]
-    return c["category"] in ("control", "sensor") and not c["sensitive"]
 
 
 def compute_enabled(hass: HomeAssistant, entry_id: str, runtime: DeviceRuntime) -> set[str]:

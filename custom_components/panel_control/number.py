@@ -2,7 +2,7 @@ from homeassistant.components.number import NumberEntity
 
 from .entity import PanelEntity, setup_kind
 from .mapping import NUMBER_UNIT
-from .runtime import CATALOG
+from .core import CATALOG
 
 
 async def async_setup_entry(hass, entry, async_add_entities):

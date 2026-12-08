@@ -14,40 +14,48 @@ from homeassistant.helpers.dispatcher import async_dispatcher_connect, async_dis
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN, hello_signal
-from .enablement import compute_enabled, default_enabled
+from .const import DOMAIN, hello_signal, state_signal
+from .core import PanelServer
+from .core.handlers import HEARTBEAT_S
+from .core.host import Host
+from .enablement import compute_enabled
 from .entity import device_kwargs
-from .lockout import Lockout
-from .runtime import CATALOG, DeviceRuntime
-from .views import _num, CommandsView, ConfigView, HEARTBEAT_S, HelloView, StateView
-from .views import signal as state_signal
+from .views import VIEWS
 
 _LOGGER = logging.getLogger(__name__)
 PLATFORMS = ["number", "light", "switch", "button", "sensor", "binary_sensor"]
 _SAFE_DEVICE = ("name", "manufacturer", "model", "sw_version", "hw_version", "mac")
 
 
-def _clean_caps(items: list) -> list[dict]:
-    """Keep known, unique ids; keep min/max only if both are finite numbers (or absent) and ordered."""
-    out: dict[str, dict] = {}
-    for c in items:
-        if not isinstance(c, dict) or not isinstance(c.get("id"), str) or c["id"] not in CATALOG \
-                or c["id"] in out:
-            continue
-        b = {k: c[k] for k in ("min", "max") if k in c}
-        if not all(_num(v) for v in b.values()) or (len(b) == 2 and b["min"] > b["max"]):
-            b = {}
-        out[c["id"]] = {"id": c["id"], **b}
-    return list(out.values())
-
-
 def _store(hass: HomeAssistant, key: str) -> Store:
     return Store(hass, 1, f"{DOMAIN}.{key}")
 
 
+class HAHost(Host):
+    """Maps the core's synchronous hooks onto Home Assistant."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    def compute_enabled(self, entry_id, runtime):
+        return compute_enabled(self.hass, entry_id, runtime)
+
+    def entry_bound(self, entry_id, device_id):
+        entry = self.hass.config_entries.async_get_entry(entry_id)
+        # same passphrase: the update listener does not reload
+        self.hass.config_entries.async_update_entry(entry, data={**entry.data, "device_id": device_id},
+                                                    unique_id=device_id)
+
+    def hello_received(self, entry_id, runtime):
+        async_dispatcher_send(self.hass, hello_signal(entry_id))  # on_hello (setup) saves the Store
+
+    def state_received(self, entry_id, values):
+        async_dispatcher_send(self.hass, state_signal(entry_id), values)
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
-    hass.data.setdefault(DOMAIN, {"lockout": Lockout(), "entries": {}})
-    for view in (HelloView, StateView, CommandsView, ConfigView):
+    hass.data.setdefault(DOMAIN, {"server": PanelServer(HAHost(hass))})
+    for view in VIEWS:
         hass.http.register_view(view())
     return True
 
@@ -57,9 +65,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         return await _setup(hass, entry)
     except BaseException:
         # a failed setup must not leave a live runtime that still authenticates devices
-        rt = hass.data[DOMAIN]["entries"].pop(entry.entry_id, (None,))[0]
-        if rt:
-            rt.close()
+        hass.data[DOMAIN]["server"].remove_entry(entry.entry_id)
         raise
 
 
@@ -73,15 +79,12 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         saved = None
     if not isinstance(saved, dict):
         saved = {}
-    caps = saved.get("declared")
-    caps = _clean_caps(caps) if isinstance(caps, list) else []
     dev = saved.get("device")
     dev = {k: v for k, v in dev.items() if k in _SAFE_DEVICE and isinstance(v, str)} \
         if isinstance(dev, dict) else {}
-    rt = DeviceRuntime(key, default_enabled)
-    # no hello yet: state/commands/config answer 409 until one arrives
-    rt.restore(caps, dev)
-    hass.data[DOMAIN]["entries"][entry.entry_id] = (rt, entry.data["passphrase"])
+    # no hello yet: state/commands/config answer 409 until one arrives; the core cleans declared
+    rt = hass.data[DOMAIN]["server"].add_entry(key, entry.data["passphrase"], entry.data.get("device_id"),
+                                               saved.get("declared"), dev)
     entry.async_on_unload(entry.add_update_listener(_reload))  # new passphrase takes effect at once
 
     def sync_device() -> None:
@@ -127,7 +130,7 @@ async def _setup(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
 
 async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
-    if hass.data[DOMAIN]["entries"].get(entry.entry_id, (None, None))[1] == entry.data["passphrase"]:
+    if hass.data[DOMAIN]["server"].entries[entry.entry_id].passphrase == entry.data["passphrase"]:
         return  # binding only changes device_id: nothing to reload
     await hass.config_entries.async_reload(entry.entry_id)
 
@@ -135,9 +138,7 @@ async def _reload(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     ok = await hass.config_entries.async_unload_platforms(entry, PLATFORMS)
     if ok:
-        found = hass.data[DOMAIN]["entries"].pop(entry.entry_id, None)
-        if found:
-            found[0].close()
+        hass.data[DOMAIN]["server"].remove_entry(entry.entry_id)
         _LOGGER.info("Unloaded entry %s", entry.entry_id)
     return ok
 

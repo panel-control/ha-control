@@ -172,7 +172,7 @@ async def test_light_turn_on_restores_last_nonzero(hass, setup):
 async def test_light_refused_when_unavailable_or_disabled(hass, setup, freezer: FrozenDateTimeFactory):
     entry, dev = setup
     await _hello_ok(hass, dev)
-    rt = hass.data[DOMAIN]["entries"][entry.entry_id][0]
+    rt = hass.data[DOMAIN]["server"].entries[entry.entry_id].runtime
     eid = _eid(hass, "light", "brightness")
     rt.set_enabled(set())
     with pytest.raises(ServiceValidationError):
@@ -212,7 +212,7 @@ async def test_switch_keep_awake(hass, setup):
 async def test_refuses_when_unavailable_or_disabled(hass, setup, freezer: FrozenDateTimeFactory):
     entry, dev = setup
     await _hello_ok(hass, dev)
-    rt = hass.data[DOMAIN]["entries"][entry.entry_id][0]
+    rt = hass.data[DOMAIN]["server"].entries[entry.entry_id].runtime
     eid = _eid(hass, "switch", "keep_awake")
     rt.set_enabled(set())  # disabled
     with pytest.raises(ServiceValidationError):
@@ -319,7 +319,7 @@ async def test_sleep_button_enabled_and_press_queues_null(hass, setup):
 async def test_sleep_press_refused_when_disabled(hass, setup):
     entry, dev = setup
     await _hello_ok(hass, dev)
-    rt = hass.data[DOMAIN]["entries"][entry.entry_id][0]
+    rt = hass.data[DOMAIN]["server"].entries[entry.entry_id].runtime
     rt.set_enabled(set())
     with pytest.raises(ServiceValidationError):
         await hass.services.async_call("button", "press", {"entity_id": _eid(hass, "button", "sleep")},

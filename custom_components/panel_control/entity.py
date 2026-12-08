@@ -11,11 +11,9 @@ from homeassistant.helpers.device_registry import CONNECTION_NETWORK_MAC, Device
 from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity import Entity, EntityCategory
 
-from .const import DOMAIN, hello_signal
-from .enablement import default_enabled
+from .const import DOMAIN, hello_signal, state_signal
+from .core import CATALOG, DeviceRuntime, default_enabled
 from .mapping import NAME_OVERRIDE, platform_for
-from .runtime import CATALOG, DeviceRuntime
-from .views import signal as state_signal
 
 _ACRONYMS = {"cpu", "ssid", "ip", "mac"}
 
@@ -90,7 +88,7 @@ class PanelEntity(Entity):
 @callback
 def setup_kind(hass: HomeAssistant, entry: ConfigEntry, add, kind: str, factory) -> None:
     """Add entities of one platform for declared capabilities now and after later hellos."""
-    rt = hass.data[DOMAIN]["entries"][entry.entry_id][0]
+    rt = hass.data[DOMAIN]["server"].entries[entry.entry_id].runtime
     added: set[str] = set()
 
     @callback

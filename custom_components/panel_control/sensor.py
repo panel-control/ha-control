@@ -2,7 +2,7 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity, Sen
 
 from .entity import PanelEntity, setup_kind
 from .mapping import SENSOR
-from .runtime import CATALOG
+from .core import CATALOG
 
 
 async def async_setup_entry(hass, entry, async_add_entities):
