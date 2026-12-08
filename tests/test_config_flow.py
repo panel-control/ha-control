@@ -37,7 +37,7 @@ async def test_user_step_creates_entry(hass):
     d = r["data"]
     assert d["device_id"] == "kitchen_kindle" and d["name"] == "Kitchen Kindle"
     words = d["passphrase"].split("-")
-    assert len(words) == 5 and all(w in passphrase._WORDS for w in words)
+    assert len(words) == 4 and all(w in passphrase._WORDS for w in words)
 
 
 async def test_second_device_same_name_gets_distinct_id(hass):
@@ -62,8 +62,8 @@ async def test_pairing_info_shown(hass):
     r = await _start(hass)
     assert r["type"] == FlowResultType.FORM and r["step_id"] == "pairing" and r["data_schema"] is None
     ph = r["description_placeholders"]
-    assert ph["url"] == "http://192.168.1.5:8123/api/panel_control/kitchen_kindle"
-    assert len(ph["passphrase"].split("-")) == 5 and ph["url_note"] == ""
+    assert ph["base"] == "http://192.168.1.5:8123" and ph["path"] == "/api/panel_control/kitchen_kindle"
+    assert len(ph["passphrase"].split("-")) == 4 and ph["url_note"] == ""
     # the entry only exists after the pairing form is submitted
     assert not hass.config_entries.async_entries(DOMAIN)
     done = await hass.config_entries.flow.async_configure(r["flow_id"], {})
@@ -73,16 +73,16 @@ async def test_pairing_info_shown(hass):
 async def test_pairing_url_host_is_ip_when_no_internal_url(hass):
     hass.config.internal_url = None
     r = await _start(hass)
-    url = r["description_placeholders"]["url"]
-    assert url.endswith("/api/panel_control/kitchen_kindle")
-    ipaddress.ip_address(urlparse(url).hostname)
+    ph = r["description_placeholders"]
+    assert ph["path"] == "/api/panel_control/kitchen_kindle"
+    ipaddress.ip_address(urlparse(ph["base"]).hostname)
     assert r["description_placeholders"]["url_note"] == ""
 
 
 async def test_pairing_hostname_kept_with_note(hass):
     hass.config.internal_url = "http://homeassistant.local:8123"
     ph = (await _start(hass))["description_placeholders"]
-    assert ph["url"] == "http://homeassistant.local:8123/api/panel_control/kitchen_kindle"
+    assert ph["base"] == "http://homeassistant.local:8123"
     assert ".local" in ph["url_note"] and "IP" in ph["url_note"]
 
 
@@ -124,4 +124,4 @@ async def test_pairing_without_usable_ip_shows_placeholder(hass, result):
     with patch("custom_components.panel_control.config_flow.async_get_source_ip", **kw):
         r = await _start(hass)
     ph = r["description_placeholders"]
-    assert r["step_id"] == "pairing" and "<HA-IP>" in ph["url"] and "LAN IP" in ph["url_note"]
+    assert r["step_id"] == "pairing" and "<HA-IP>" in ph["base"] and "LAN IP" in ph["url_note"]

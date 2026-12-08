@@ -1,11 +1,11 @@
 [
-  {"input": "maple-orbit-tiger-quilt-ember", "normalized": "mapleorbittigerquiltember"},
-  {"input": " Maple Orbit-TIGER quilt  ember ", "normalized": "mapleorbittigerquiltember"},
-  {"input": "MAPLE-ORBIT-TIGER-QUILT-EMBER", "normalized": "mapleorbittigerquiltember"},
-  {"input": "maple  orbit   tiger quilt ember", "normalized": "mapleorbittigerquiltember"},
-  {"input": "maple\torbit\ttiger\tquilt\tember", "normalized": "mapleorbittigerquiltember"},
-  {"input": "maple-orbit-tiger-quilt-ember\n", "normalized": "mapleorbittigerquiltember"},
-  {"input": "maple orbit tiger quilt ember", "normalized": "mapleorbittigerquiltember"},
-  {"input": "maple - orbit -tiger- quilt - ember", "normalized": "mapleorbittigerquiltember"},
-  {"input": "\r\n  Maple-Orbit Tiger-Quilt Ember\t", "normalized": "mapleorbittigerquiltember"}
+  {"input": "maple-orbit-tiger-quilt", "normalized": "mapleorbittigerquilt"},
+  {"input": " Maple Orbit-TIGER  quilt ", "normalized": "mapleorbittigerquilt"},
+  {"input": "MAPLE-ORBIT-TIGER-QUILT", "normalized": "mapleorbittigerquilt"},
+  {"input": "maple  orbit   tiger quilt", "normalized": "mapleorbittigerquilt"},
+  {"input": "maple\torbit\ttiger\tquilt", "normalized": "mapleorbittigerquilt"},
+  {"input": "maple-orbit-tiger-quilt\n", "normalized": "mapleorbittigerquilt"},
+  {"input": "maple orbit tiger quilt", "normalized": "mapleorbittigerquilt"},
+  {"input": "maple - orbit -tiger- quilt", "normalized": "mapleorbittigerquilt"},
+  {"input": "\r\n  Maple-Orbit Tiger-Quilt\t", "normalized": "mapleorbittigerquilt"}
 ]

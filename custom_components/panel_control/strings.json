@@ -10,7 +10,7 @@
       },
       "pairing": {
         "title": "Pair the device",
-        "description": "Copy these two values into the Kindle's `config` file (`url=` and `token=`).\n\nurl: `{url}`\n\ntoken: `{passphrase}`\n\n{url_note}"
+        "description": "Enter these values in the Kindle's Panel Control settings.\n\nBase URL: `{base}`\n\nPath: `{path}`\n\nPassphrase: `{passphrase}`\n\nIn the `config` file the URL is one key, base URL followed by path: `url={base}{path}`, and the passphrase is `token={passphrase}`.\n\n{url_note}"
       }
     },
     "error": {

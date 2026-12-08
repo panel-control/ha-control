@@ -6,7 +6,7 @@ How it works: the device only makes outbound requests. It says hello (declared c
 
 ## Install (HACS)
 
-HACS -> menu (top right) -> Custom repositories -> `https://github.com/panel-control/ha-control`, type Integration -> Add -> open "Panel Control" -> Download -> restart Home Assistant. Then Settings -> Devices & services -> Add integration -> "Panel Control" -> name the device -> note the URL and the 5-word passphrase for the client.
+HACS -> menu (top right) -> Custom repositories -> `https://github.com/panel-control/ha-control`, type Integration -> Add -> open "Panel Control" -> Download -> restart Home Assistant. Then Settings -> Devices & services -> Add integration -> "Panel Control" -> name the device -> note the base URL, path and 4-word passphrase for the client.
 
 Without HACS: copy `custom_components/panel_control` into `<HA config>/custom_components/` and restart.
 

@@ -46,10 +46,10 @@ No lock capability exists in v1. The reasons are device-agnostic and live in the
 ## Pairing
 
 1. Enter a name (for example "Kitchen Kindle"). It becomes the device id (a slug of the name).
-2. The next screen shows a URL and a 5-word passphrase. Copy them into the Kindle `config` file over USB as `url=` and `token=`.
+2. The next screen shows the base URL (e.g. `http://192.168.1.10:8123`), the path (`/api/panel_control/<device_id>`) and a 4-word passphrase. Enter them in the Kindle's Panel Control settings, or write them into the Kindle `config` file over USB as `url=` (base URL followed by path, one value) and `token=`.
 3. Submit to create the entry.
 
-The passphrase is typed by hand on the device, so it is forgiving: lowercase words from a 674-word list, compared ignoring case, spaces and hyphens. Five words give about 47 bits.
+The passphrase is typed by hand on the device, so it is forgiving: lowercase words from a 674-word list, compared ignoring case, spaces and hyphens. Four words give about 37.6 bits; with the lockout (10 bad tokens per IP, then 5 minutes locked) that is enough on a LAN. Passphrases generated before (5 words) keep working.
 
 The Kindle cannot resolve `.local` or bare hostnames, only IP addresses, so the URL must contain an IP. The flow uses your internal URL if set, otherwise the detected LAN IP, and shows a warning when the URL is a hostname or no IP could be determined. In that case put the LAN IP of the HA machine in the config yourself.
 

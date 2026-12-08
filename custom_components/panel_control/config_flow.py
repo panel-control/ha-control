@@ -76,7 +76,7 @@ class PanelControlConfigFlow(ConfigFlow, domain=DOMAIN):
                 "device_id": self._device_id, "passphrase": self._passphrase, "name": self._name})
         base, note = await _base_url(self.hass)
         return self.async_show_form(step_id="pairing", description_placeholders={
-            "url": f"{base}/api/{DOMAIN}/{self._device_id}", "passphrase": self._passphrase,
+            "base": base, "path": f"/api/{DOMAIN}/{self._device_id}", "passphrase": self._passphrase,
             "url_note": note})
 
     @staticmethod

@@ -18,7 +18,7 @@ def test_wordlist():
 def test_generate():
     p = passphrase.generate()
     parts = p.split("-")
-    assert len(parts) == 5 and all(x in WORDS for x in parts)
+    assert len(parts) == 4 and all(x in WORDS for x in parts)
 
 
 def test_normalize_vectors():
@@ -28,7 +28,10 @@ def test_normalize_vectors():
 
 
 def test_matches():
-    stored = "maple-orbit-tiger-quilt-ember"
+    stored = "maple-orbit-tiger-quilt"
+    assert passphrase.matches(stored, " MAPLE orbit-Tiger quilt\n")
+    assert not passphrase.matches(stored, "maple-orbit-tiger")
+    stored = "maple-orbit-tiger-quilt-ember"  # 5-word passphrases from before contract v1.2.0 keep working
     assert passphrase.matches(stored, " MAPLE orbit-Tiger quilt ember\n")
     assert not passphrase.matches(stored, "maple-orbit-tiger-quilt")
     assert not passphrase.matches(stored, "")

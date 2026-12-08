@@ -1,4 +1,4 @@
-"""Pairing passphrase: 5 words from a filtered EFF list, hyphenated."""
+"""Pairing passphrase: 4 words from a filtered EFF list, hyphenated."""
 import hmac
 import re
 import secrets
@@ -8,7 +8,7 @@ _WORDS = (Path(__file__).parent / "wordlist.txt").read_text().split()
 
 
 def generate() -> str:
-    return "-".join(secrets.choice(_WORDS) for _ in range(5))
+    return "-".join(secrets.choice(_WORDS) for _ in range(4))
 
 
 def normalize(raw: str) -> str:

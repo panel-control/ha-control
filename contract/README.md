@@ -62,7 +62,7 @@ Precedence: `locked_out`, `unknown_device`, `unauthorized`; then for hello `unsu
 
 ## Passphrase
 
-Generated form: 5 lowercase words joined with `-`, e.g. `maple-orbit-tiger-quilt-ember`; the host stores and emits that form. Comparison form: lowercase, remove all whitespace (spaces, tabs, CR, LF) and `-`, then compare in constant time. Vectors: `fixtures/passphrase-normalization.json` (`normalized` is the comparison form); `fixtures/passphrase-malformed.json` lists inputs that are not 5 words. After 10 bad tokens from one source IP the host answers `429 locked_out` to that IP for 5 minutes.
+Generated form: 4 lowercase words joined with `-`, e.g. `maple-orbit-tiger-quilt`; the host stores and emits that form. Comparison form: lowercase, remove all whitespace (spaces, tabs, CR, LF) and `-`, then compare in constant time. The comparison does not count words, so a stored passphrase of another length (e.g. a 5-word one generated before contract v1.2.0) keeps matching. Vectors: `fixtures/passphrase-normalization.json` (`normalized` is the comparison form); `fixtures/passphrase-malformed.json` lists inputs that are not 4 words. After 10 bad tokens from one source IP the host answers `429 locked_out` to that IP for 5 minutes.
 
 ## Compact wire rule
 
