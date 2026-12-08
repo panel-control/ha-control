@@ -9,7 +9,7 @@ from homeassistant.components.network import async_get_source_ip
 from homeassistant.config_entries import ConfigFlow, OptionsFlow
 from homeassistant.core import HomeAssistant
 
-from . import passphrase
+from .core import generate_passphrase
 from .const import DOMAIN
 
 _LOGGER = logging.getLogger(__name__)
@@ -47,7 +47,7 @@ class PanelControlConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 2
 
     def __init__(self):
-        self._passphrase = passphrase.generate()
+        self._passphrase = generate_passphrase()
 
     async def async_step_user(self, user_input=None):
         if user_input is not None:
@@ -66,7 +66,7 @@ class PanelControlConfigFlow(ConfigFlow, domain=DOMAIN):
 class PanelControlOptionsFlow(OptionsFlow):
     async def async_step_init(self, user_input=None):
         if user_input is not None:
-            self._new = passphrase.generate()
+            self._new = generate_passphrase()
             self.hass.config_entries.async_update_entry(
                 self.config_entry, data={"passphrase": self._new}, unique_id=None)  # also unbinds
             _LOGGER.info("Entry %s: passphrase regenerated, device unbound", self.config_entry.entry_id)

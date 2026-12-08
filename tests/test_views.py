@@ -7,7 +7,8 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from homeassistant.setup import async_setup_component
 
-from custom_components.panel_control import views
+from custom_components.panel_control.core import Request, handlers
+from custom_components.panel_control.core.lockout import Lockout
 from custom_components.panel_control.const import DOMAIN
 
 from fake_device import CONTRACT, DEV, FakeDevice
@@ -30,7 +31,7 @@ async def setup(hass, hass_client_no_auth):
     assert await async_setup_component(hass, DOMAIN, {})
     await hass.async_block_till_done()
     client = await hass_client_no_auth()
-    rt = hass.data[DOMAIN]["entries"][entry.entry_id][0]
+    rt = hass.data[DOMAIN]["server"].entries[entry.entry_id].runtime
     return client, FakeDevice(client, PASS), rt
 
 
@@ -74,7 +75,7 @@ async def test_binds_on_first_request(hass, setup):
     assert (await dev.hello())[0] == 200
     assert entry.data["device_id"] == DEV and entry.unique_id == DEV
     await hass.async_block_till_done()
-    assert hass.data[DOMAIN]["entries"]["kindle_test"][0] is rt  # binding did not reload
+    assert hass.data[DOMAIN]["server"].entries["kindle_test"].runtime is rt  # binding did not reload
     assert (await dev.state({}))[0] == 200
 
 
@@ -152,7 +153,7 @@ async def test_commands_wait_clamped(setup):
     _, dev, _ = setup
     await dev.hello()
     loop = asyncio.get_running_loop()
-    with patch.object(views, "MAX_WAIT_S", 0.4):
+    with patch.object(handlers, "MAX_WAIT_S", 0.4):
         for w, held in (("-5", False), ("0", False), ("abc", False), ("nan", False), ("", False),
                         ("9999", True), ("inf", True)):
             t0 = loop.time()
@@ -164,14 +165,12 @@ async def test_commands_wait_clamped(setup):
 
 async def test_surrogate_token_is_401_and_counts(hass, setup):
     # HA's own auth middleware chokes on a raw 0xFF Bearer byte before any view runs (jwt decode),
-    # so the view is exercised directly with the str aiohttp would hand it (surrogateescape).
-    from types import SimpleNamespace
-    req = SimpleNamespace(app={"hass": hass}, remote="1.2.3.4",
-                          headers={"Authorization": "Bearer \udcff"})
+    # so the core is exercised directly with the str aiohttp would hand it (surrogateescape).
+    panel = hass.data[DOMAIN]["server"]
+    req = Request("POST", "hello", "1.2.3.4", {"Authorization": "Bearer \udcff"})
     for _ in range(10):
-        r = views.HelloView()._auth(req)
-        assert r.status == 401
-    assert views.HelloView()._auth(req).status == 429
+        assert (await panel.handle(req))[0] == 401
+    assert (await panel.handle(req))[0] == 429
 
 
 async def _hello_mut(dev, mutate):
@@ -256,17 +255,10 @@ async def test_command_value_formatting(setup):
     assert "e" not in raw.split('"value":')[1].split(",")[0].lower()
 
 
-async def test_x_forwarded_for_ignored(setup):
-    from types import SimpleNamespace
-
-    from custom_components.panel_control.lockout import Lockout
-
-    hass = setup[0].server.app["hass"]
-    req = SimpleNamespace(app={"hass": hass}, remote="1.2.3.4",
-                          headers={"Authorization": "Bearer wrong", "X-Forwarded-For": "9.9.9.9"})
+async def test_x_forwarded_for_ignored(hass, setup):
+    req = Request("POST", "hello", "1.2.3.4", {"Authorization": "Bearer wrong", "X-Forwarded-For": "9.9.9.9"})
     with patch.object(Lockout, "record_failure") as spy:
-        resp = views.HelloView()._auth(req)
-    assert resp.status == 401
+        assert (await hass.data[DOMAIN]["server"].handle(req))[0] == 401
     spy.assert_called_once_with("1.2.3.4")
 
 

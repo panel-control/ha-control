@@ -1,7 +1,7 @@
 """Per-device runtime state: declared capabilities, command queue, availability.
 
-No Home Assistant imports. The enabled set lives in `self.enabled` and is set
-only via `set_enabled()` (the integration calls it at setup and on every registry
+No host-framework imports. The enabled set lives in `self.enabled` and is set
+only via `set_enabled()` (the host calls it at setup and on every registry
 change). `enabled_default` seeds it on hello/restore only until the first
 explicit `set_enabled`. The `enabled` argument of `config()` / `apply_state()` is
 used only to compute their result and never changes the runtime's set.

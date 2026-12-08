@@ -11,7 +11,7 @@ from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.setup import async_setup_component
 
-from custom_components.panel_control import passphrase
+from custom_components.panel_control.core import passphrase
 from custom_components.panel_control.const import DOMAIN
 
 from fake_device import DEV, FakeDevice

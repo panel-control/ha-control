@@ -1,4 +1,4 @@
-"""Per-IP lockout for bad tokens (pure Python, no Home Assistant imports).
+"""Per-IP lockout for bad tokens (pure Python).
 
 Rules: failures count in a sliding window of `window_s`. The `max_failures`-th
 failure inside the window locks the IP for `window_s` and clears its failure

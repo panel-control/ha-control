@@ -3,7 +3,7 @@ from pytest_homeassistant_custom_component.common import MockConfigEntry
 
 from custom_components.panel_control.const import DOMAIN
 from custom_components.panel_control.enablement import compute_enabled, default_enabled
-from custom_components.panel_control.runtime import DeviceRuntime
+from custom_components.panel_control.core import DeviceRuntime
 
 
 def _rt(*ids):

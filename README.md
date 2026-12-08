@@ -21,3 +21,5 @@ Release: bump `version` in `custom_components/panel_control/manifest.json`, comm
 ## Contract
 
 The wire contract and the golden fixtures are vendored from [panel-control/contract](https://github.com/panel-control/contract) into `contract/` at the tag in `contract.version`. Update with `sh sync-contract.sh` after changing the tag, verify with `sh sync-contract.sh --check`. Never edit `contract/` here.
+
+The protocol core (auth, lockout, validation, runtime, passphrase, catalog, wordlist) is vendored from [panel-control/server-reference](https://github.com/panel-control/server-reference) into `custom_components/panel_control/core/` at the tag in `core.version`. Update with `sh sync-core.sh`, verify with `sh sync-core.sh --check` (`CORE_SRC=<path>` for a local clone). Never edit `core/` here; this integration only implements the HA glue (views adapter, config flow, entities, Store, dispatcher, `HAHost` in `__init__.py`).
